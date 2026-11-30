@@ -6,6 +6,12 @@
 
 ---
 
+### Version 1.0.4
+
+- A trust mark without a validity duration is issued without an expiry instead of expiring after seven days
+  ([#421](https://github.com/swedenconnect/openid-federation-registry/issues/421)).
+
+
 ### Version 1.0.3
 
 - A trust mark the registry has granted a hosted entity is published in its Entity Configuration, and a registration
