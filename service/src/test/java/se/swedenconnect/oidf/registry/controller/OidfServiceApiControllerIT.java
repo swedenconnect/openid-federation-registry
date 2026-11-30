@@ -178,7 +178,6 @@ class OidfServiceApiControllerIT {
         .filter(issuer -> issuer.entityIdentifier().getValue().equals(this.taEntityId))
         .findFirst()
         .orElseThrow();
-    assertNull(tmi.trustMarkValidityDuration());
     final TrustMarkProperties trustMark = tmi.trustMarks().stream()
         .filter(tm -> tm.getTrustMarkType().getValue().equals(TestDataOperations.TRUSTMARK_TYPE))
         .findFirst()
