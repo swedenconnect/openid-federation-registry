@@ -173,13 +173,12 @@ class OidfServiceApiControllerIT {
 
     assertFalse(moduleRecord.getTrustMarkIssuers().isEmpty(), "TMI is expected");
 
-    // The validity duration is sent per trust mark. Until the federation services read it from there, the trust
-    // mark issuer always gets seven days.
+    // The validity duration is sent per trust mark, not on the trust mark issuer.
     final TrustMarkIssuerProperties tmi = moduleRecord.getTrustMarkIssuers().stream()
         .filter(issuer -> issuer.entityIdentifier().getValue().equals(this.taEntityId))
         .findFirst()
         .orElseThrow();
-    assertEquals(Duration.ofDays(7), tmi.trustMarkValidityDuration());
+    assertNull(tmi.trustMarkValidityDuration());
     final TrustMarkProperties trustMark = tmi.trustMarks().stream()
         .filter(tm -> tm.getTrustMarkType().getValue().equals(TestDataOperations.TRUSTMARK_TYPE))
         .findFirst()
