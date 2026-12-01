@@ -90,7 +90,7 @@
 <script setup>
 import {computed, ref} from 'vue';
 import {useErrorStore} from '@/stores/errorStore';
-import {entityConfigurationViewPath, subordinateStatementViewPath, trustMarkViewPath} from '@/config/path';
+import {entityConfigurationViewTarget} from '@/config/path';
 import {useUserStore} from '@/stores/userStore';
 import {csrfHeaders} from '@/api/composables/fetch';
 
@@ -120,11 +120,15 @@ const props = defineProps({
 const errorStore = useErrorStore();
 const userStore = useUserStore();
 
-// The Trust Mark is fetched from the issuer, so it takes both issuer and trustMarkType.
-const mode = computed(() => {
-  if (props.trustMarkType) return 'trustMark';
-  return props.issuer ? 'subordinateStatement' : 'entityConfiguration';
-});
+const target = computed(() => entityConfigurationViewTarget({
+  tenant: userStore.selectedTenant,
+  orgNumber: userStore.orgNumber,
+  entityId: props.entityId,
+  issuer: props.issuer,
+  trustMarkType: props.trustMarkType,
+}));
+
+const mode = computed(() => target.value.mode);
 
 const label = computed(() => ({
   trustMark: 'Trust Mark',
@@ -160,26 +164,17 @@ const loading = ref(false);
 const ecData = ref(null);
 const errorMessage = ref(null);
 
+// Only the entity configuration is fetched by posting the entity identifier; the other two take it in the URL.
 function fetchView() {
-  if (mode.value === 'trustMark') {
-    return fetch(`${trustMarkViewPath(userStore.selectedTenant, userStore.orgNumber)}?${new URLSearchParams({
-      issuer: props.issuer,
-      trust_mark_type: props.trustMarkType,
-      sub: props.entityId,
-    })}`, {credentials: 'include'});
+  if (mode.value === 'entityConfiguration') {
+    return fetch(target.value.url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {'Content-Type': 'text/plain', ...csrfHeaders()},
+      body: props.entityId,
+    });
   }
-  if (mode.value === 'subordinateStatement') {
-    return fetch(`${subordinateStatementViewPath(userStore.selectedTenant, userStore.orgNumber)}?${new URLSearchParams({
-      issuer: props.issuer,
-      sub: props.entityId,
-    })}`, {credentials: 'include'});
-  }
-  return fetch(entityConfigurationViewPath(userStore.selectedTenant, userStore.orgNumber), {
-    method: 'POST',
-    credentials: 'include',
-    headers: {'Content-Type': 'text/plain', ...csrfHeaders()},
-    body: props.entityId,
-  });
+  return fetch(target.value.url, {credentials: 'include'});
 }
 
 async function open() {

@@ -71,6 +71,31 @@ export const entityConfigurationViewPath = (tenant, orgNumber) => getAbsolutePat
 export const subordinateStatementViewPath = (tenant, orgNumber) => getAbsolutePath(`registry/v1/${tenant}/${orgNumber}/entityconfiguration/subordinate-statement/view`);
 export const trustMarkViewPath = (tenant, orgNumber) => getAbsolutePath(`registry/v1/${tenant}/${orgNumber}/entityconfiguration/trust-mark/view`);
 
+// Which of the three entity configuration views to fetch, and the URL to fetch it from. A Trust Mark is fetched from
+// its issuer, so it takes both issuer and trustMarkType and is decided before the subordinate statement.
+export const entityConfigurationViewTarget = ({tenant, orgNumber, entityId, issuer, trustMarkType}) => {
+    if (trustMarkType) {
+        return {
+            mode: 'trustMark',
+            url: `${trustMarkViewPath(tenant, orgNumber)}?${new URLSearchParams({
+                issuer,
+                trust_mark_type: trustMarkType,
+                sub: entityId,
+            })}`,
+        };
+    }
+    if (issuer) {
+        return {
+            mode: 'subordinateStatement',
+            url: `${subordinateStatementViewPath(tenant, orgNumber)}?${new URLSearchParams({
+                issuer,
+                sub: entityId,
+            })}`,
+        };
+    }
+    return {mode: 'entityConfiguration', url: entityConfigurationViewPath(tenant, orgNumber)};
+};
+
 export const registrationFlowsPath = (tenant, orgNumber) => getAbsolutePath(`registration-flow/v1/${tenant}/${orgNumber}/flows`);
 export const registrationFlowPath = (tenant, orgNumber, id) => getAbsolutePath(`registration-flow/v1/${tenant}/${orgNumber}/flow/${id}`);
 export const registrationFlowCreatePath = (tenant, orgNumber) => getAbsolutePath(`registration-flow/v1/${tenant}/${orgNumber}/flow`);
