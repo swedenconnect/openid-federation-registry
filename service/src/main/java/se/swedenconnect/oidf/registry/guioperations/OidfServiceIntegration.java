@@ -57,6 +57,9 @@ public class OidfServiceIntegration {
   private final RestClient restClient;
   private final RegistryAuditService auditLogger;
   final static String ENTITY_STATEMENT_JWT = "entity-statement+jwt";
+  final static String TRUST_MARK_JWT = "trust-mark+jwt";
+  private final static String FETCH_ENDPOINT = "federation_fetch_endpoint";
+  private final static String TRUST_MARK_ENDPOINT = "federation_trust_mark_endpoint";
 
   /**
    * Constructs a new {@code OidfServiceIntegration} instance. When getting the restclient builder there is a clean
@@ -174,20 +177,51 @@ public class OidfServiceIntegration {
    */
   public SignedJWT fetchSubordinateStatement(final EntityStatement issuerConfiguration, final EntityID subject) {
     final Map<String, Object> issuerPayload = issuerConfiguration.getSignedStatement().getPayload().toJSONObject();
-    final URI fetchEndpoint = this.federationFetchEndpoint(issuerPayload);
-    final URI uri = UriComponentsBuilder.fromUri(fetchEndpoint).queryParam("sub", subject.getValue()).build().toUri();
+    final URI uri = UriComponentsBuilder.fromUri(this.federationEndpoint(issuerPayload, FETCH_ENDPOINT))
+        .queryParam("sub", subject.getValue())
+        .build()
+        .toUri();
+    return this.fetchAndVerify(uri, ENTITY_STATEMENT_JWT, issuerPayload);
+  }
+
+  /**
+   * Fetches the Trust Mark an issuer has issued for a subject, from the {@code federation_trust_mark_endpoint} in the
+   * issuer's entity configuration. The signature is verified with the keys of the issuer's entity configuration.
+   *
+   * @param issuerConfiguration the verified entity configuration of the Trust Mark Issuer
+   * @param trustMarkType the Trust Mark type to fetch
+   * @param subject the entity the Trust Mark is about
+   * @return the signed Trust Mark
+   * @throws IllegalArgumentException if the issuer has no Trust Mark endpoint or the Trust Mark is invalid
+   */
+  public SignedJWT fetchTrustMark(final EntityStatement issuerConfiguration, final String trustMarkType,
+      final EntityID subject) {
+    final Map<String, Object> issuerPayload = issuerConfiguration.getSignedStatement().getPayload().toJSONObject();
+    final URI uri = UriComponentsBuilder.fromUri(this.federationEndpoint(issuerPayload, TRUST_MARK_ENDPOINT))
+        .queryParam("trust_mark_type", trustMarkType)
+        .queryParam("sub", subject.getValue())
+        .build()
+        .toUri();
+    return this.fetchAndVerify(uri, TRUST_MARK_JWT, issuerPayload);
+  }
+
+  /**
+   * Fetches a signed JWT and verifies that it has the expected type and is signed with a key of the issuer.
+   */
+  private SignedJWT fetchAndVerify(final URI uri, final String expectedType,
+      final Map<String, Object> issuerPayload) {
     this.auditLogger.resolveJwks(uri);
-    log.debug("Fetching subordinate statement from: {}", uri);
+    log.debug("Fetching {} from: {}", expectedType, uri);
     try {
       final String body = this.restClient.get().uri(uri).retrieve().body(String.class);
       if (body == null) {
         throw new IllegalArgumentException(
-            "There is no body in response when fetching subordinate statement from: " + uri);
+            "There is no body in response when fetching " + expectedType + " from: " + uri);
       }
       final SignedJWT signedJWT = SignedJWT.parse(body.trim());
       final JWSHeader header = signedJWT.getHeader();
-      if (header.getType() == null || !ENTITY_STATEMENT_JWT.equals(header.getType().getType())) {
-        throw new IllegalStateException("Unsupported entity statement type: " + header.getType());
+      if (header.getType() == null || !expectedType.equals(header.getType().getType())) {
+        throw new IllegalStateException("Expected type " + expectedType + " but got: " + header.getType());
       }
       @SuppressWarnings("unchecked")
       final Map<String, Object> jwksMap = (Map<String, Object>) issuerPayload.get("jwks");
@@ -215,13 +249,13 @@ public class OidfServiceIntegration {
   }
 
   @SuppressWarnings("unchecked")
-  private URI federationFetchEndpoint(final Map<String, Object> issuerPayload) {
+  private URI federationEndpoint(final Map<String, Object> issuerPayload, final String endpointName) {
     final Map<String, Object> metadata = (Map<String, Object>) issuerPayload.get("metadata");
     final Map<String, Object> federationEntity =
         metadata == null ? null : (Map<String, Object>) metadata.get("federation_entity");
-    final Object endpoint = federationEntity == null ? null : federationEntity.get("federation_fetch_endpoint");
+    final Object endpoint = federationEntity == null ? null : federationEntity.get(endpointName);
     if (endpoint == null) {
-      throw new IllegalArgumentException("The issuer has no federation_fetch_endpoint");
+      throw new IllegalArgumentException("The issuer has no " + endpointName);
     }
     return URI.create(endpoint.toString());
   }

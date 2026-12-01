@@ -6,6 +6,12 @@
 
 ---
 
+### Version 1.0.5
+
+- A "View TM" button on the Edit Trust Mark Subject view fetches the Trust Mark from the Trust Mark Issuer and shows
+  it ([#448](https://github.com/swedenconnect/openid-federation-registry/issues/448)).
+
+
 ### Version 1.0.4
 
 - A trust mark without a validity duration is issued without an expiry instead of expiring after seven days

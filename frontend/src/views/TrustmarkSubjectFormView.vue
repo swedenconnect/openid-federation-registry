@@ -59,6 +59,14 @@
             </template>
           </v-combobox>
 
+          <EntityConfigurationViewer
+              v-if="isEdit && subject && issuerEntityIdentifier && trustmarkType"
+              :entity-id="subject"
+              :issuer="issuerEntityIdentifier"
+              :trust-mark-type="trustmarkType"
+              class="mb-4"
+          />
+
           <v-switch
               v-model="revoked"
               label="Revoked"
@@ -159,10 +167,11 @@ import {useRoute, useRouter} from 'vue-router';
 import {useRequest} from '@/api/composables/request';
 import {useUnsavedChanges} from '@/api/composables/unsavedChanges';
 import DateTimeField from '@/components/DateTimeField.vue';
+import EntityConfigurationViewer from '@/components/EntityConfigurationViewer.vue';
 import {useErrorStore} from '@/stores/errorStore';
 import {useNoticeStore} from '@/stores/noticeStore';
 import {useUserStore} from '@/stores/userStore';
-import {hostedEntitiesPath, trustmarkSubjectsPath} from '@/config/path';
+import {federationEntityPath, hostedEntitiesPath, trustmarksPath, trustmarkSubjectsPath} from '@/config/path';
 
 const route = useRoute();
 const router = useRouter();
@@ -178,6 +187,9 @@ const deleteDialog = ref(false);
 
 const subjectId = ref(null);
 const trustmarkIdValue = ref(null);
+// Needed to fetch the Trust Mark from the issuer.
+const trustmarkType = ref(null);
+const issuerEntityIdentifier = ref(null);
 const subject = ref('');
 const revoked = ref(false);
 const granted = ref('');
@@ -242,6 +254,22 @@ async function loadSubject() {
     revoked.value = response.revoked || false;
     granted.value = isoToLocal(response.granted);
     expires.value = isoToLocal(response.expires);
+  }
+}
+
+// The Trust Mark type and the entity identifier of the issuer are what the Trust Mark is fetched with.
+async function loadTrustmarkType() {
+  const response = await requestGet(`${trustmarksPath(userStore.selectedTenant, userStore.orgNumber)}/${trustmarkId.value}`);
+  if (response) {
+    trustmarkType.value = response.trustmarkType || null;
+  }
+}
+
+async function loadIssuerEntityIdentifier() {
+  if (!entityId.value) return;
+  const response = await requestGet(federationEntityPath(userStore.selectedTenant, userStore.orgNumber, entityId.value));
+  if (response) {
+    issuerEntityIdentifier.value = response.entityIdentifier || response.federationEntity?.entityIdentifier || null;
   }
 }
 
@@ -312,6 +340,7 @@ function cancel() {
 onMounted(async () => {
   if (isEdit.value) {
     await loadSubject();
+    await Promise.all([loadTrustmarkType(), loadIssuerEntityIdentifier()]);
   } else {
     if (route.query.subject) {
       subject.value = route.query.subject;

@@ -21,6 +21,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.openid.connect.sdk.federation.entities.EntityID;
 import com.nimbusds.openid.connect.sdk.federation.entities.EntityStatement;
 import org.junit.jupiter.api.BeforeEach;
@@ -39,6 +40,7 @@ import java.util.List;
 class OidfServiceTest {
 
   private static final String ENTITY_ID = "https://www.polisen.se/op/sverigeid";
+  private static final String ISSUER_ID = "https://www.pm.se/oidf/tmi";
   private static final String EC_LOCATION =
       "https://www.pm.se/oidf/hosted/www_polisen_se_op_sverigeid%3A8443";
   private static final URI HOSTED_URI =
@@ -98,5 +100,19 @@ class OidfServiceTest {
     when(this.integration.entityConfigurationOnStandardLocation(new EntityID(ENTITY_ID))).thenReturn(this.statement);
 
     assertThat(this.service.loadEntityStatement(new EntityID(ENTITY_ID))).isSameAs(this.statement);
+  }
+
+  @Test
+  @DisplayName("Trust Mark is fetched from the entity configuration of the issuer")
+  void trustMarkIsFetchedFromTheIssuer() {
+    final String trustMarkType = "https://www.pm.se/oidf/trustmark/loa3";
+    final SignedJWT trustMark = mock(SignedJWT.class);
+    when(this.entityConfigService.listHostedEntity(ISSUER_ID)).thenReturn(List.of());
+    when(this.integration.entityConfigurationOnStandardLocation(new EntityID(ISSUER_ID))).thenReturn(this.statement);
+    when(this.integration.fetchTrustMark(this.statement, trustMarkType, new EntityID(ENTITY_ID)))
+        .thenReturn(trustMark);
+
+    assertThat(this.service.loadTrustMark(new EntityID(ISSUER_ID), trustMarkType, new EntityID(ENTITY_ID)))
+        .isSameAs(trustMark);
   }
 }
