@@ -14,6 +14,8 @@
 
 ### Version 1.0.4
 
+- The frontend build no longer logs warnings as errors, and its development dependencies are updated
+  ([#442](https://github.com/swedenconnect/openid-federation-registry/issues/442)).
 - A trust mark without a validity duration is issued without an expiry instead of expiring after seven days
   ([#421](https://github.com/swedenconnect/openid-federation-registry/issues/421)).
 
