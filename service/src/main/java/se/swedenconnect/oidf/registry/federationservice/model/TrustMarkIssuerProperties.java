@@ -21,13 +21,11 @@ import jakarta.annotation.PostConstruct;
 import lombok.Builder;
 import lombok.extern.slf4j.Slf4j;
 
-import java.time.Duration;
 import java.util.List;
 
 /**
  * Properties for TrustMarkIssuer
  *
- * @param trustMarkValidityDuration The validity duration of issued Trust Marks, if empty they never expire
  * @param entityIdentifier IssuerEntityId
  * @param trustMarks TrustMark Issuer
  * @author Per Fredrik Plars
@@ -35,7 +33,6 @@ import java.util.List;
 @Builder
 @Slf4j
 public record TrustMarkIssuerProperties(
-    @SerializedName("trust-mark-validity-duration") Duration trustMarkValidityDuration,
     @SerializedName("entity-identifier") EntityID entityIdentifier,
     @SerializedName("trust-marks") List<TrustMarkProperties> trustMarks) {
 
@@ -48,12 +45,6 @@ public record TrustMarkIssuerProperties(
   public void validate() throws IllegalArgumentException {
     FederationAssert.assertNotEmpty(this.entityIdentifier, "IssuerEntityId is expected");
     FederationAssert.assertNotEmpty(this.trustMarks, "TrustMarks is expected");
-    // No duration means that the issued trust marks never expire.
-    if (this.trustMarkValidityDuration != null) {
-      FederationAssert.assertTrue(this.trustMarkValidityDuration.minus(Duration.ofMinutes(4)).isPositive(),
-          "Expect trustMarkValidityDuration to be grater than 5 minutes. Current value:'%s'"
-              .formatted(this.trustMarkValidityDuration));
-    }
 
     this.trustMarks.forEach(TrustMarkProperties::validate);
   }
