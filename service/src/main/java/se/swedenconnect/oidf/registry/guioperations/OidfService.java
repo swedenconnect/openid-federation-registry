@@ -96,6 +96,18 @@ public class OidfService {
     return this.oidfServiceIntegration.fetchSubordinateStatement(this.loadEntityStatement(issuer), subject);
   }
 
+  /**
+   * Loads the Trust Mark that an issuer has issued for a subject.
+   *
+   * @param issuer the Trust Mark Issuer
+   * @param trustMarkType the Trust Mark type
+   * @param subject the entity the Trust Mark is about
+   * @return the signed Trust Mark
+   */
+  public SignedJWT loadTrustMark(final EntityID issuer, final String trustMarkType, final EntityID subject) {
+    return this.oidfServiceIntegration.fetchTrustMark(this.loadEntityStatement(issuer), trustMarkType, subject);
+  }
+
   private Optional<URI> hostedEntityStatementUri(final EntityID entityID) {
     return this.entityConfigService.listHostedEntity(entityID.toString()).stream()
         .map(HostedEntityDto::getEffectiveEcLocation)

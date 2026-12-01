@@ -226,4 +226,47 @@ public class EntityConfigurationController {
     }
   }
 
+  /**
+   * Fetches the Trust Mark an issuer has issued for a subject and returns its decoded header and payload as JSON.
+   * The Trust Mark is fetched from the issuer's {@code federation_trust_mark_endpoint}.
+   *
+   * @param tenant the tenant identifier
+   * @param orgNumber the organization number
+   * @param issuer EntityId of the Trust Mark Issuer
+   * @param trustMarkType the Trust Mark type
+   * @param subject EntityId of the subject the Trust Mark is about
+   * @return decoded header and payload, or 400 on error
+   */
+  @GetMapping(path = "/trust-mark/view")
+  @PreAuthorize("@orgRightsService.canRead(authentication, #orgNumber, #tenant)")
+  public ResponseEntity<EntityConfigurationViewDto> viewTrustMark(
+      @PathVariable("tenant") @P("tenant") final String tenant,
+      @PathVariable("orgNumber") @P("orgNumber") final String orgNumber,
+      @RequestParam("issuer") final String issuer,
+      @RequestParam("trust_mark_type") final String trustMarkType,
+      @RequestParam("sub") final String subject) {
+    log.debug("Fetching trust mark for view, issuer {} type {} subject {}", issuer, trustMarkType, subject);
+    try {
+      final com.nimbusds.jwt.SignedJWT signedJWT =
+          this.oidfService.loadTrustMark(EntityID.parse(issuer), trustMarkType, EntityID.parse(subject));
+
+      final EntityConfigurationViewDto dto = new EntityConfigurationViewDto();
+      dto.setHeader(signedJWT.getHeader().toJSONObject());
+      dto.setPayload(signedJWT.getPayload().toJSONObject());
+      return ResponseEntity.ok(dto);
+    }
+    catch (final ParseException e) {
+      log.info("Invalid entity ID for trust mark view: {} / {}", issuer, subject);
+      return ResponseEntity.badRequest().build();
+    }
+    catch (final HttpClientErrorException | HttpServerErrorException e) {
+      log.info("HTTP error fetching trust mark {} / {} / {}: {}", issuer, trustMarkType, subject, e.getStatusCode());
+      return ResponseEntity.badRequest().build();
+    }
+    catch (final SecurityException | ResourceAccessException | IllegalArgumentException | IllegalStateException e) {
+      log.info("Error fetching trust mark {} / {} / {}", issuer, trustMarkType, subject, e);
+      return ResponseEntity.badRequest().build();
+    }
+  }
+
 }

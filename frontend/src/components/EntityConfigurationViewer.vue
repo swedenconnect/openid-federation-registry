@@ -18,8 +18,8 @@
   <div>
     <v-btn
         v-if="iconOnly"
-        :id="issuer ? 'btn-view-ss' : 'btn-view-ec'"
-        :icon="issuer ? 'mdi-file-certificate-outline' : 'mdi-file-document-outline'"
+        :id="buttonId"
+        :icon="buttonIcon"
         variant="text"
         size="small"
         :loading="loading"
@@ -29,14 +29,14 @@
     ></v-btn>
     <v-btn
         v-else
-        :id="issuer ? 'btn-view-ss' : 'btn-view-ec'"
+        :id="buttonId"
         color="secondary"
         variant="outlined"
         size="small"
         :loading="loading"
         @click="open"
     >
-      {{ issuer ? 'View SS' : 'View EC' }}
+      {{ buttonLabel }}
     </v-btn>
 
     <v-dialog v-model="dialog" max-width="860" scrollable aria-labelledby="ec-dialog-title">
@@ -90,7 +90,7 @@
 <script setup>
 import {computed, ref} from 'vue';
 import {useErrorStore} from '@/stores/errorStore';
-import {entityConfigurationViewPath, subordinateStatementViewPath} from '@/config/path';
+import {entityConfigurationViewTarget} from '@/config/path';
 import {useUserStore} from '@/stores/userStore';
 import {csrfHeaders} from '@/api/composables/fetch';
 
@@ -105,6 +105,11 @@ const props = defineProps({
     type: String,
     default: null,
   },
+  // Trust Mark type. When set, together with issuer, the Trust Mark the issuer has issued for entityId is shown.
+  trustMarkType: {
+    type: String,
+    default: null,
+  },
   // Compact icon button, for use in a card header.
   iconOnly: {
     type: Boolean,
@@ -115,12 +120,62 @@ const props = defineProps({
 const errorStore = useErrorStore();
 const userStore = useUserStore();
 
-const label = computed(() => (props.issuer ? 'Subordinate Statement' : 'Entity Configuration'));
+const target = computed(() => entityConfigurationViewTarget({
+  tenant: userStore.selectedTenant,
+  orgNumber: userStore.orgNumber,
+  entityId: props.entityId,
+  issuer: props.issuer,
+  trustMarkType: props.trustMarkType,
+}));
+
+const mode = computed(() => target.value.mode);
+
+const label = computed(() => ({
+  trustMark: 'Trust Mark',
+  subordinateStatement: 'Subordinate Statement',
+  entityConfiguration: 'Entity Configuration',
+}[mode.value]));
+
+const buttonLabel = computed(() => ({
+  trustMark: 'View TM',
+  subordinateStatement: 'View SS',
+  entityConfiguration: 'View EC',
+}[mode.value]));
+
+const buttonId = computed(() => ({
+  trustMark: 'btn-view-tm',
+  subordinateStatement: 'btn-view-ss',
+  entityConfiguration: 'btn-view-ec',
+}[mode.value]));
+
+const buttonIcon = computed(() => ({
+  trustMark: 'mdi-seal-variant',
+  subordinateStatement: 'mdi-file-certificate-outline',
+  entityConfiguration: 'mdi-file-document-outline',
+}[mode.value]));
+
+// A Trust Mark is missing when it has not been issued for the subject, which is not a problem with the issuer.
+const fetchErrorMessage = computed(() => (mode.value === 'trustMark'
+    ? 'Could not fetch the Trust Mark. It may not be issued for the subject, or the issuer is unreachable.'
+    : `Could not fetch ${label.value.toLowerCase()}. The entity may be unreachable or the response is invalid.`));
 
 const dialog = ref(false);
 const loading = ref(false);
 const ecData = ref(null);
 const errorMessage = ref(null);
+
+// Only the entity configuration is fetched by posting the entity identifier; the other two take it in the URL.
+function fetchView() {
+  if (mode.value === 'entityConfiguration') {
+    return fetch(target.value.url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {'Content-Type': 'text/plain', ...csrfHeaders()},
+      body: props.entityId,
+    });
+  }
+  return fetch(target.value.url, {credentials: 'include'});
+}
 
 async function open() {
   dialog.value = true;
@@ -129,25 +184,15 @@ async function open() {
   loading.value = true;
 
   try {
-    const response = props.issuer
-        ? await fetch(`${subordinateStatementViewPath(userStore.selectedTenant, userStore.orgNumber)}?${new URLSearchParams({
-          issuer: props.issuer,
-          sub: props.entityId,
-        })}`, {credentials: 'include'})
-        : await fetch(entityConfigurationViewPath(userStore.selectedTenant, userStore.orgNumber), {
-          method: 'POST',
-          credentials: 'include',
-          headers: {'Content-Type': 'text/plain', ...csrfHeaders()},
-          body: props.entityId,
-        });
+    const response = await fetchView();
 
     if (response.ok) {
       ecData.value = await response.json();
     } else {
-      errorMessage.value = `Could not fetch ${label.value.toLowerCase()}. The entity may be unreachable or the response is invalid.`;
+      errorMessage.value = fetchErrorMessage.value;
     }
   } catch (e) {
-    errorMessage.value = `Could not fetch ${label.value.toLowerCase()}. The entity may be unreachable or the response is invalid.`;
+    errorMessage.value = fetchErrorMessage.value;
     errorStore.setError(e.message);
   } finally {
     loading.value = false;
